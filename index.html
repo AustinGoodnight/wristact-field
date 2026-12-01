@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111418">
-<title>WristAct Field Test</title>
+<title>WristAct</title>
 <style>
   :root {
     --bg: #f6f7f9; --card: #ffffff; --text: #15181d; --muted: #5d6673; --line: #dfe3e8;
@@ -60,6 +60,22 @@
            background: var(--card); color: var(--text); min-height: 48px; }
   .help { font-size: 14px; color: var(--muted); }
   .help b { color: var(--text); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button { flex: 1; min-height: 40px; padding: 8px; font-weight: 600; }
+  .tabs button.sel { background: var(--text); color: var(--bg); }
+  .acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .acts button { padding: 10px 2px; font-size: 14px; font-weight: 600; }
+  .acts button.sel { color: #fff; }
+  .big { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; flex: 2; }
+  .bar i { display: block; height: 100%; }
+  .prog { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 4px 0; }
+  .prog .n { width: 64px; }
+  .prog .m { width: 80px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .recs { font-size: 14px; }
+  .recs div { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+              padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .recs button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -79,6 +95,51 @@
     <div class="sub" id="devinfo">Board advertises as “WristAct”.</div>
   </div>
 
+  <div class="tabs">
+    <button id="tabTest" class="sel">Field test</button>
+    <button id="tabRec">Record training data</button>
+  </div>
+
+  <div id="recView" hidden>
+  <div class="card">
+    <div class="label">Activity to record</div>
+    <div class="acts" id="recActs"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="btnRecStart" class="primary" disabled>Start recording</button>
+      <button id="btnRecStop" class="danger" disabled>Stop</button>
+    </div>
+    <div style="margin-top:10px" class="now">
+      <div class="big" id="recTime">0:00</div>
+      <div class="p" id="recBoard"></div>
+    </div>
+    <div class="sub" id="recInfo">Pick what you're about to do, press Start, put the phone away
+      screen-on, and do only that activity until you Stop.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Recorded so far (goal: 15 min each, over 2+ sessions)</div>
+    <div id="recTotals"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnRecExport" class="primary">Export for training</button>
+    </div>
+    <div class="sub" id="recExportInfo">One .bin file with every recording below. AirDrop it to
+      the Mac, into <b>data/own/train/</b>.</div>
+    <div class="recs" id="recList" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card help">
+    <b>Tips.</b> Wear the board the way you always will (same wrist, same way up). Several
+    shorter sessions on different days beat one long one. The first and last 5 s of each
+    recording are thrown away, so fumbling with the phone is fine. Still = sitting, standing,
+    lying; other = chores, cooking, desk fidgeting, anything that isn't the other four.
+    If the link drops, the recording keeps what arrived and carries on after reconnecting.
+  </div>
+  </div>
+
+  <div id="testView">
   <div class="card">
     <div class="label">Session</div>
     <div class="row">
@@ -111,7 +172,9 @@
     <table id="confusion"></table>
   </div>
 
-  <div class="card">
+  </div>
+
+  <div class="card" id="csvCard">
     <div class="row">
       <button id="btnExport">Export CSV</button>
       <button id="btnClear">Clear log</button>
@@ -207,13 +270,14 @@ function render() {
     CLASSES.map((r, i) => cm[i].some(v => v) ?
       `<tr><td>${r}</td>` + cm[i].map((v, j) => `<td class="${i === j ? "diag" : ""}">${v || ""}</td>`).join("") + "</tr>"
       : "").join("");
-  $("btnStart").disabled = !rx || !!state.session;
+  $("btnStart").disabled = !rx || !!state.session || !!rec_;
   $("btnStop").disabled = !rx || !state.session;
   $("btnDisconnect").disabled = !device;
   $("btnConnect").disabled = !navigator.bluetooth || !!device;
   $("sessinfo").textContent = state.session
     ? `Recording session ${state.session.id} since ${new Date(state.session.t).toLocaleTimeString()}.`
     : "Start a session, then keep this screen open.";
+  renderRec();
 }
 
 // ---- Bluetooth ----------------------------------------------------------------
@@ -252,7 +316,10 @@ async function connect() {
     await command(`SYNC ${Math.floor(Date.now() / 1000)}`);
     const st = await command("STATUS");
     const m = /state=(\w+)/.exec(st), s = /session=(\d+)/.exec(st);
-    if (m && m[1] === "recording" && s) {
+    if (rec_) {
+      // Recording training data: the board keeps streaming after a reconnect.
+      if (m && m[1] === "idle") log("board is idle; the recording ended while disconnected");
+    } else if (m && m[1] === "recording" && s) {
       state.session = state.session && state.session.id == s[1] ? state.session : { id: +s[1], t: Date.now() };
       log("board is already recording session " + s[1]);
     } else if (m && m[1] === "idle") {
@@ -273,12 +340,43 @@ async function onDisconnected() {
   }
 }
 
-function onBytes(bytes) {
-  // Text lines only (STREAM stays off). Drop any non-text bytes defensively.
-  for (const b of bytes) {
-    if (b === 10) { handleLine(rxBuf.replace(/\r$/, "")); rxBuf = ""; }
-    else if (b >= 32 && b < 127) { rxBuf += String.fromCharCode(b); if (rxBuf.length > 600) rxBuf = ""; }
+// The TX stream mixes text lines with binary records (docs/packet_format.md):
+// a record starts with A5 C3 and carries its own length and CRC.
+let inBuf = new Uint8Array(0);
+function crc16(b, n) {
+  let c = 0xFFFF;
+  for (let i = 0; i < n; i++) {
+    c ^= b[i] << 8;
+    for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
   }
+  return c;
+}
+function onBytes(bytes) {
+  const nb = new Uint8Array(inBuf.length + bytes.length);
+  nb.set(inBuf); nb.set(bytes, inBuf.length); inBuf = nb;
+  let i = 0;
+  while (i < inBuf.length) {
+    if (inBuf[i] === 0xA5) {
+      if (inBuf.length - i < 6) break;
+      const len = inBuf[i + 4] | (inBuf[i + 5] << 8);
+      if (inBuf[i + 1] !== 0xC3 || len < 32 || len > 244) { i++; continue; }   // resync
+      if (inBuf.length - i < len) break;
+      const rec = inBuf.slice(i, i + len);
+      if (crc16(rec, len - 2) !== (rec[len - 2] | (rec[len - 1] << 8))) {
+        if (rec_) rec_.bad++;
+        i++; continue;                       // not a real record start: rescan from the next byte
+      }
+      onRecord(rec);
+      rxBuf = "";                            // a record never sits inside a text line
+      i += len;
+    } else if (inBuf[i] === 10) {
+      handleLine(rxBuf.replace(/\r$/, "")); rxBuf = ""; i++;
+    } else {
+      const b = inBuf[i++];
+      if (b >= 32 && b < 127) { rxBuf += String.fromCharCode(b); if (rxBuf.length > 600) rxBuf = ""; }
+    }
+  }
+  inBuf = inBuf.slice(i);
 }
 
 function handleLine(line) {
@@ -287,6 +385,7 @@ function handleLine(line) {
     const f = Object.fromEntries(line.slice(4).split(" ").map(kv => kv.split("=")));
     const w = { t: Date.now(), n: +f.n, cls: f.class, p: +f.p, us: +f.us,
                 session: state.session ? state.session.id : null };
+    if (rec_) { lastRecCls = w; renderRec(); return; }   // keep the field-test log clean
     state.windows.push(w); save(); render();
     return;
   }
@@ -311,6 +410,205 @@ async function command(text, timeoutMs = 8000) {
   }
   return done;
 }
+
+// ---- recording training data ------------------------------------------------------
+// Each recording = one board session with START <activity>, raw IMU records streamed
+// over BLE (STREAM on) and kept byte-for-byte in IndexedDB until exported.
+let rec_ = null;          // active recording {id, label, t0, session, seq, lost, samples, bad, chunk, last}
+let recLabel = "walking";
+let recMeta = [];
+let lastRecCls = null;    // newest board result while recording         // saved recordings (newest last)
+let db = null;
+const GOAL_MIN = 15;
+
+function idb() {
+  if (db) return Promise.resolve(db);
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("wristact-rec", 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore("recs", { keyPath: "id" });
+      r.result.createObjectStore("chunks", { autoIncrement: true }).createIndex("rec", "rec");
+    };
+    r.onsuccess = () => { db = r.result; res(db); };
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(stores, mode, fn) {
+  return idb().then(d => new Promise((res, rej) => {
+    const t = d.transaction(stores, mode); let out;
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+    out = fn(t);
+  }));
+}
+
+async function loadRecs() {
+  try {
+    recMeta = await idb().then(d => new Promise((res, rej) => {
+      const r = d.transaction("recs").objectStore("recs").getAll();
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+  } catch (e) { log("storage: " + e.message); recMeta = []; }
+  recMeta.sort((a, b) => a.id - b.id);
+  renderRec();
+}
+
+async function flushRec(final) {
+  if (!rec_) return;
+  const r = rec_;
+  const bytes = r.chunk.length ? concat(r.chunk) : null;
+  r.chunk = [];
+  const meta = { id: r.id, label: r.label, t: r.t0, session: r.session,
+                 seconds: r.samples / (r.rate || 54), samples: r.samples, lost: r.lost,
+                 bad: r.bad, done: !!final };
+  await tx(["recs", "chunks"], "readwrite", t => {
+    if (bytes) t.objectStore("chunks").add({ rec: r.id, bytes });
+    t.objectStore("recs").put(meta);
+  }).catch(e => log("save: " + e.message));
+}
+
+function concat(parts) {
+  const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n);
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+function onRecord(rec) {
+  if (!rec_) return;                        // not recording: ignore raw data
+  const dv = new DataView(rec.buffer, rec.byteOffset, rec.byteLength);
+  const type = rec[3], session = dv.getUint32(8, true), seq = dv.getUint32(12, true);
+  if (type === 2) {                         // SESSION_START: learn id and IMU rate
+    rec_.session = session; rec_.seq = -1;
+    rec_.rate = dv.getUint32(30 + 18, true) / 1000 || 54;
+  }
+  if (rec_.session == null || session !== rec_.session) return;
+  if (seq > rec_.seq + 1 && rec_.seq >= 0) rec_.lost += seq - rec_.seq - 1;
+  rec_.seq = Math.max(rec_.seq, seq);
+  if (type === 1) rec_.samples += rec[27];
+  rec_.chunk.push(rec);
+}
+
+function fmtTime(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+
+function renderRec() {
+  for (const b of $("recActs").children) {
+    const sel = b.dataset.cls === (rec_ ? rec_.label : recLabel);
+    b.classList.toggle("sel", sel);
+    b.style.background = sel ? color(b.dataset.cls) : "";
+    b.disabled = !!rec_;
+  }
+  $("btnRecStart").disabled = !rx || !!rec_ || !!state.session;
+  $("btnRecStop").disabled = !rec_;
+  if (rec_) {
+    const secs = rec_.samples / (rec_.rate || 54);
+    $("recTime").textContent = fmtTime(secs);
+    $("recTime").style.color = color(rec_.label);
+    $("recInfo").textContent = `Recording ${rec_.label}` +
+      (rec_.session != null ? ` (session ${rec_.session})` : " (waiting for data…)") +
+      (rec_.lost ? `, ${rec_.lost} records lost so far` : ", no data lost") +
+      (rx ? "." : ". Link down, reconnecting…");
+  } else {
+    $("recTime").textContent = "0:00"; $("recTime").style.color = "";
+    $("recInfo").textContent = rx ? "Pick what you're about to do, press Start, put the phone away " +
+      "screen-on, and do only that activity until you Stop." : "Connect to the board first.";
+  }
+  const w = lastRecCls;
+  $("recBoard").textContent = rec_ && w && Date.now() - w.t < 15000 ? `board says ${w.cls}` : "";
+
+  const tot = Object.fromEntries(CLASSES.map(c => [c, { s: 0, n: 0 }]));
+  for (const m of recMeta) if (tot[m.label]) { tot[m.label].s += m.seconds; tot[m.label].n++; }
+  $("recTotals").innerHTML = CLASSES.map(c => {
+    const pct = Math.min(100, 100 * tot[c].s / 60 / GOAL_MIN);
+    return `<div class="prog"><span class="n">${c}</span><span class="bar"><i style="width:${pct}%;` +
+      `background:${color(c)}"></i></span><span class="m">${(tot[c].s / 60).toFixed(1)} min · ` +
+      `${tot[c].n}</span></div>`;
+  }).join("");
+  const list = $("recList"); list.innerHTML = "";
+  for (const m of [...recMeta].reverse()) {
+    const d = document.createElement("div");
+    const t = new Date(m.t);
+    d.innerHTML = `<span><b style="color:${color(m.label)}">${m.label}</b> ${fmtTime(m.seconds)}` +
+      ` <span class="sub">${t.toLocaleDateString()} ${t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` +
+      `${m.lost ? `, ${m.lost} lost` : ""}${m.done ? "" : ", unfinished"}</span></span>`;
+    const b = document.createElement("button"); b.textContent = "Delete";
+    b.disabled = rec_ && rec_.id === m.id;
+    b.onclick = () => deleteRec(m);
+    d.append(b); list.append(d);
+  }
+  const mins = recMeta.reduce((a, m) => a + m.seconds, 0) / 60;
+  $("btnRecExport").disabled = !recMeta.length || !!rec_;
+  $("btnRecExport").textContent = recMeta.length
+    ? `Export for training (${recMeta.length} recordings, ${mins.toFixed(0)} min)` : "Export for training";
+}
+
+$("btnRecStart").onclick = async () => {
+  if (rec_ || state.session) return;
+  rec_ = { id: Date.now(), label: recLabel, t0: Date.now(), session: null, seq: -1, lost: 0,
+           samples: 0, bad: 0, chunk: [], rate: 54 };
+  renderRec();
+  try {
+    await command("STREAM on");
+    const r = await command(`START ${recLabel}`);
+    const m = /session=(\d+)/.exec(r);
+    if (m && rec_.session == null) rec_.session = +m[1];
+    rec_.timer = setInterval(() => { flushRec(false).then(loadRecs); }, 5000);
+    renderRec();
+  } catch (e) {
+    log("record start: " + e.message);
+    try { await command("STREAM off"); } catch {}
+    rec_ = null; renderRec();
+  }
+};
+
+$("btnRecStop").onclick = async () => {
+  if (!rec_) return;
+  if (!confirm(`Stop recording ${rec_.label}?`)) return;
+  try { await command("STOP"); } catch (e) { log("stop: " + e.message); }
+  await new Promise(r => setTimeout(r, 1500));      // let SESSION_END arrive
+  try { await command("STREAM off"); } catch {}
+  clearInterval(rec_.timer);
+  await flushRec(true);
+  rec_ = null; await loadRecs();
+};
+
+async function deleteRec(m) {
+  if (!confirm(`Delete the ${fmtTime(m.seconds)} ${m.label} recording? This can't be undone.`)) return;
+  await tx(["recs", "chunks"], "readwrite", t => {
+    t.objectStore("recs").delete(m.id);
+    const idx = t.objectStore("chunks").index("rec").openCursor(IDBKeyRange.only(m.id));
+    idx.onsuccess = () => { const c = idx.result; if (c) { c.delete(); c.continue(); } };
+  });
+  await loadRecs();
+}
+
+$("btnRecExport").onclick = async () => {
+  const parts = await idb().then(d => new Promise(res => {
+    const out = [], c = d.transaction("chunks").objectStore("chunks").openCursor();
+    c.onsuccess = () => { const k = c.result; if (k) { out.push(k.value.bytes); k.continue(); } else res(out); };
+  }));
+  const name = `wristact_train_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.bin`;
+  const file = new File([concat(parts)], name, { type: "application/octet-stream" });
+  $("recExportInfo").textContent = `${name}: ${(file.size / 1e6).toFixed(1)} MB. Put it in data/own/train/.`;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch {}
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+};
+
+for (const c of CLASSES) {
+  const b = document.createElement("button"); b.textContent = c; b.dataset.cls = c;
+  b.onclick = () => { if (!rec_) { recLabel = c; renderRec(); } };
+  $("recActs").append(b);
+}
+
+function setTab(rec) {
+  $("recView").hidden = !rec; $("testView").hidden = rec; $("csvCard").hidden = rec;
+  $("tabRec").classList.toggle("sel", rec); $("tabTest").classList.toggle("sel", !rec);
+  try { localStorage.setItem("wristact-tab", rec ? "rec" : "test"); } catch {}
+}
+$("tabTest").onclick = () => setTab(false);
+$("tabRec").onclick = () => setTab(true);
+setTab(localStorage.getItem("wristact-tab") === "rec");
+setInterval(() => { if (rec_) renderRec(); }, 1000);
 
 $("btnStart").onclick = async () => {
   const lbl = $("startLabel").value;
@@ -357,6 +655,7 @@ async function keepAwake() {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && device) keepAwake(); });
 
 render();
+loadRecs();
 </script>
 </body>
 </html>
