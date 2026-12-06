@@ -3,76 +3,77 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111418">
+<meta name="theme-color" content="#000000">
 <title>WristAct</title>
 <style>
   :root {
-    --bg: #f6f7f9; --card: #ffffff; --text: #15181d; --muted: #5d6673; --line: #dfe3e8;
-    --accent: #2563eb; --danger: #c2410c; --ok: #15803d;
-    --walking: #2563eb; --running: #db2777; --cycling: #0891b2; --still: #64748b; --other: #d97706;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0f1216; --card: #181c22; --text: #e8ebef; --muted: #98a2b0; --line: #2a3038;
-      --accent: #60a5fa; --danger: #fb923c; --ok: #4ade80;
-      --walking: #60a5fa; --running: #f472b6; --cycling: #22d3ee; --still: #94a3b8; --other: #fbbf24;
-    }
+    color-scheme: dark;
+    --bg: #000; --card: #0c0c0c; --text: #f2f2f2; --muted: #8b8b8b; --line: #1f1f1f;
+    --accent: #f2f2f2; --danger: #ff5a4f; --ok: #4ade80;
+    --walking: #60a5fa; --running: #f472b6; --cycling: #22d3ee; --still: #a3aab5; --other: #fbbf24;
+    --navh: 64px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
-         padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+         padding: env(safe-area-inset-top) 16px calc(var(--navh) + 24px + env(safe-area-inset-bottom)); }
   main { max-width: 560px; margin: 0 auto; }
-  h1 { font-size: 18px; margin: 14px 0 10px; display: flex; justify-content: space-between;
-       align-items: center; }
-  .pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
-          background: var(--line); color: var(--muted); }
-  .pill.on { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-  .pill.warn { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  header { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px; }
+  header .name { font-size: 15px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+  .pill { font: 600 13px/1 inherit; font-family: inherit; padding: 7px 12px; border-radius: 999px;
+          background: var(--line); color: var(--muted); min-height: 0; }
+  .pill.on { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .pill.warn { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px;
           padding: 14px; margin-bottom: 12px; }
-  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-           margin-bottom: 6px; }
-  button { font: inherit; border: 0; border-radius: 12px; padding: 12px 14px; cursor: pointer;
-           background: var(--line); color: var(--text); min-height: 48px; }
-  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
-  button.danger { background: var(--danger); color: #fff; font-weight: 600; }
-  button:disabled { opacity: .45; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+           margin-bottom: 8px; }
+  button { font: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+           cursor: pointer; background: transparent; color: var(--text); min-height: 48px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  button.danger { border-color: var(--danger); color: var(--danger); font-weight: 600; }
+  button:disabled { opacity: .35; }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; }
+  /* hero: what the board says */
+  .hero { text-align: center; padding: 18px 0 22px; }
+  .hero .icon { width: 180px; height: 180px; margin: 0 auto; color: #3a3a3a;
+                transition: color .3s; }
+  .hero .icon svg { width: 100%; height: 100%; }
+  .hero .cls { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.02em;
+               text-transform: capitalize; margin-top: 6px; }
+  .hero .p { font-size: 15px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .hero .next { max-width: 320px; margin: 16px auto 0; }
   .now { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .now .cls { font-size: 40px; font-weight: 700; line-height: 1.1; }
   .now .p { font-size: 15px; color: var(--muted); }
-  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  .truth { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .truth button { font-weight: 600; }
-  .truth button.sel { color: #fff; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .ico { display: block; width: 28px; height: 28px; margin: 0 auto 2px; }
+  .truth { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .truth button, .acts button { padding: 8px 2px; font-size: 13px; font-weight: 600;
+                                text-transform: capitalize; }
+  .truth button.sel, .acts button.sel { color: #000; border-color: transparent; }
   .strip { display: flex; flex-wrap: wrap; gap: 2px; min-height: 18px; }
   .strip span { width: 9px; height: 18px; border-radius: 2px; }
   .strip span.miss { outline: 2px solid var(--danger); outline-offset: -2px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: right; padding: 4px 4px; border-bottom: 1px solid var(--line); }
   th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
   td.diag { font-weight: 700; }
   .log { font: 12px/1.35 ui-monospace, Menlo, monospace; color: var(--muted);
          max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
-  select { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
-           background: var(--card); color: var(--text); min-height: 48px; }
+  select { font: inherit; padding: 10px; border-radius: 12px; border: 1px solid var(--line);
+           background: var(--bg); color: var(--text); min-height: 48px; text-transform: capitalize; }
   .help { font-size: 14px; color: var(--muted); }
   .help b { color: var(--text); }
-  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-  .tabs button { flex: 1; min-height: 40px; padding: 8px; font-weight: 600; }
-  .tabs button.sel { background: var(--text); color: var(--bg); }
   .acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .acts button { padding: 10px 2px; font-size: 14px; font-weight: 600; }
-  .acts button.sel { color: #fff; }
   .big { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; flex: 2; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; flex: 2; }
   .bar i { display: block; height: 100%; }
-  .next { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 15px;
+  .next { display: flex; align-items: center; gap: 12px; font-size: 14px;
           color: var(--muted); font-variant-numeric: tabular-nums; }
-  .next .bar { height: 10px; border-radius: 5px; }
-  .next span { min-width: 120px; text-align: right; }
+  .next span { min-width: 110px; text-align: right; }
   .prog { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 4px 0; }
   .prog .n { width: 64px; }
   .prog .m { width: 80px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -80,29 +81,26 @@
   .recs div { display: flex; justify-content: space-between; align-items: center; gap: 8px;
               padding: 6px 0; border-bottom: 1px solid var(--line); }
   .recs button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+  /* bottom bar */
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;
+             justify-content: center; gap: 4px; background: rgba(0,0,0,.85);
+             -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+             border-top: 1px solid var(--line);
+             padding: 6px 16px calc(6px + env(safe-area-inset-bottom)); }
+  nav.tabs button { flex: 1; max-width: 280px; min-height: calc(var(--navh) - 12px); border: 0;
+                    border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--muted);
+                    display: flex; flex-direction: column; align-items: center; justify-content: center;
+                    gap: 3px; padding: 4px; }
+  nav.tabs button svg { width: 24px; height: 24px; }
+  nav.tabs button.sel { color: var(--text); }
 </style>
 </head>
 <body>
 <main>
-  <h1>WristAct field test <span id="conn" class="pill">not connected</span></h1>
+  <header><span class="name">WristAct</span><button id="conn" class="pill">not connected</button></header>
 
-  <div id="nobt" class="card" hidden>
-    <div class="help"><b>This browser has no Web Bluetooth.</b> On iPhone, open this page in the
-      free <b>Bluefy</b> browser app. On Android, use Chrome.</div>
-  </div>
 
-  <div class="card">
-    <div class="row">
-      <button id="btnConnect" class="primary">Connect</button>
-      <button id="btnDisconnect" disabled>Disconnect</button>
-    </div>
-    <div class="sub" id="devinfo">Board advertises as “WristAct”.</div>
-  </div>
 
-  <div class="tabs">
-    <button id="tabTest" class="sel">Field test</button>
-    <button id="tabRec">Record training data</button>
-  </div>
 
   <div id="recView" hidden>
   <div class="card">
@@ -144,6 +142,12 @@
   </div>
 
   <div id="testView">
+  <section class="hero" aria-live="polite">
+    <div class="icon" id="nowIcon"></div>
+    <div class="cls" id="nowCls">–</div>
+    <div class="p" id="nowSub">No windows yet.</div>
+    <div class="next" id="nextRow" hidden><div class="bar"><i id="nextBar"></i></div><span id="nextTxt"></span></div>
+  </section>
   <div class="card">
     <div class="label">Session</div>
     <div class="row">
@@ -154,12 +158,6 @@
     <div class="sub" id="sessinfo">Start a session, then keep this screen open.</div>
   </div>
 
-  <div class="card">
-    <div class="label">Board says (every 10 s)</div>
-    <div class="now"><div class="cls" id="nowCls">–</div><div class="p" id="nowP"></div></div>
-    <div class="sub" id="nowSub">No windows yet.</div>
-    <div class="next" id="nextRow" hidden><div class="bar"><i id="nextBar"></i></div><span id="nextTxt"></span></div>
-  </div>
 
   <div class="card">
     <div class="label">What I'm actually doing (tap when it changes)</div>
@@ -179,6 +177,19 @@
 
   </div>
 
+  <div id="nobt" class="card" hidden>
+    <div class="help"><b>This browser has no Web Bluetooth.</b> On iPhone, open this page in the
+      free <b>Bluefy</b> browser app. On Android, use Chrome.</div>
+  </div>
+  <div class="card">
+    <div class="label">Connection</div>
+    <div class="row">
+      <button id="btnConnect" class="primary">Connect</button>
+      <button id="btnDisconnect" disabled>Disconnect</button>
+    </div>
+    <div class="sub" id="devinfo">Board advertises as “WristAct”.</div>
+  </div>
+
   <div class="card" id="csvCard">
     <div class="row">
       <button id="btnExport">Export CSV</button>
@@ -193,6 +204,11 @@
   </div>
 </main>
 
+<nav class="tabs">
+  <button id="tabTest" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Field test</button>
+  <button id="tabRec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>Record</button>
+</nav>
+
 <script>
 "use strict";
 const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
@@ -200,6 +216,27 @@ const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";   // phone -> board (writ
 const NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";   // board -> phone (notify)
 const CLASSES = ["walking", "running", "cycling", "still", "other"];
 const STORE = "wristact-field-log-v1";
+// Activity pictograms (64x64, stroke = currentColor).
+const ICON = (inner) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" ` +
+  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const ICONS = {
+  walking: ICON(`<circle cx="34" cy="9" r="5" fill="currentColor" stroke="none"/>
+    <path d="M33 18 30 36"/><path d="M32 21 25 30 23 36"/><path d="M32 21 38 28 43 30"/>
+    <path d="M30 36 25 46 20 56"/><path d="M30 36 36 45 37 56"/>`),
+  running: ICON(`<circle cx="41" cy="9" r="5" fill="currentColor" stroke="none"/>
+    <path d="M38 18 30 34"/><path d="M37 20 45 26 51 21"/><path d="M37 20 28 22 22 29"/>
+    <path d="M30 34 41 41 39 53"/><path d="M30 34 24 45 12 46"/>`),
+  cycling: ICON(`<circle cx="15" cy="46" r="10"/><circle cx="49" cy="46" r="10"/>
+    <path d="M15 46 27 46 41 31 49 46"/><path d="M27 46 23 31"/><path d="M38 28 44 28"/>
+    <circle cx="40" cy="10" r="5" fill="currentColor" stroke="none"/>
+    <path d="M25 29 36 18 42 29"/><path d="M25 29 33 38 27 46"/>`),
+  still: ICON(`<circle cx="32" cy="9" r="5" fill="currentColor" stroke="none"/>
+    <path d="M32 18 32 38"/><path d="M32 21 25 35"/><path d="M32 21 39 35"/>
+    <path d="M32 38 27 56"/><path d="M32 38 37 56"/>`),
+  other: ICON(`<path d="M22 22a10 10 0 1 1 14 9c-3 1.5-4 3.5-4 7"/>
+    <circle cx="32" cy="49" r="3" fill="currentColor" stroke="none"/>`),
+  none: ICON(`<circle cx="32" cy="32" r="22" stroke-dasharray="4 8"/>`),
+};
 // Countdown to the next CLS: 10 s windows back to back; the first is due one window
 // plus inference (~1.3 s) after Start. Past LATE_MS overdue it turns red.
 const PERIOD_MS = 10000, FIRST_MS = 11500, LATE_MS = 5000;
@@ -226,7 +263,8 @@ function setConn(text, cls) { const p = $("conn"); p.textContent = text; p.class
 // ---- UI setup ---------------------------------------------------------------
 for (const c of CLASSES) {
   const o = document.createElement("option"); o.value = c; o.textContent = c; $("startLabel").append(o);
-  const b = document.createElement("button"); b.textContent = c; b.dataset.cls = c;
+  const b = document.createElement("button"); b.dataset.cls = c;
+  b.innerHTML = `<span class="ico">${ICONS[c]}</span>${c}`;
   b.onclick = () => setTruth(c); $("truth").append(b);
 }
 $("startLabel").value = "walking";
@@ -253,9 +291,11 @@ function render() {
   const w = state.windows.at(-1);
   if (w) {
     $("nowCls").textContent = w.cls; $("nowCls").style.color = color(w.cls);
-    $("nowP").textContent = `p ${w.p.toFixed(2)}`;
-    $("nowSub").textContent = `window ${w.n}, ${new Date(w.t).toLocaleTimeString()}, ` +
-      `inference ${(w.us / 1000).toFixed(0)} ms`;
+    if ($("nowIcon").dataset.cls !== w.cls) { $("nowIcon").innerHTML = ICONS[w.cls] || ICONS.other; $("nowIcon").dataset.cls = w.cls; }
+    $("nowIcon").style.color = color(w.cls);
+    $("nowSub").textContent = `p ${w.p.toFixed(2)} · window ${w.n} · ${new Date(w.t).toLocaleTimeString()}`;
+  } else if (!$("nowIcon").innerHTML) {
+    $("nowIcon").innerHTML = ICONS.none;
   }
   const strip = $("strip"); strip.innerHTML = "";
   let n = 0, agree = 0;
@@ -300,6 +340,11 @@ $("btnConnect").onclick = async () => {
     wantConnected = true;
     await connect();
   } catch (e) { log("connect: " + e.message); setConn("not connected"); }
+};
+
+$("conn").onclick = () => {
+  if (!device && navigator.bluetooth) $("btnConnect").click();
+  else $("btnConnect").scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
 $("btnDisconnect").onclick = () => {
@@ -604,7 +649,8 @@ $("btnRecExport").onclick = async () => {
 };
 
 for (const c of CLASSES) {
-  const b = document.createElement("button"); b.textContent = c; b.dataset.cls = c;
+  const b = document.createElement("button"); b.dataset.cls = c;
+  b.innerHTML = `<span class="ico">${ICONS[c]}</span>${c}`;
   b.onclick = () => { if (!rec_) { recLabel = c; renderRec(); } };
   $("recActs").append(b);
 }
@@ -616,7 +662,7 @@ function setTab(rec) {
 }
 $("tabTest").onclick = () => setTab(false);
 $("tabRec").onclick = () => setTab(true);
-setTab(localStorage.getItem("wristact-tab") === "rec");
+try { setTab(localStorage.getItem("wristact-tab") === "rec"); } catch { setTab(false); }
 setInterval(() => { if (rec_) renderRec(); }, 1000);
 
 $("btnStart").onclick = async () => {
